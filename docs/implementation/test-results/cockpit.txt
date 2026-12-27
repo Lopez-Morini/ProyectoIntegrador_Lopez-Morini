@@ -1,0 +1,32 @@
+✔ remote maintenance uses a pinned host key and sends the request on stdin
+✔ host reboot allows authenticated operators and administrators with visual confirmation
+✔ TOTP matches RFC 6238 SHA-1 vector (last six digits)
+✔ pilot identity, account lifecycle, operational revocation and backup
+✔ Rover password-only mode accepts eight letters and digits and skips TOTP
+✔ authenticated tabs negotiate control with both handover options
+✔ running server keeps a single SALUS socket through both handovers
+✔ signed-in operators can control NVR transmission with CSRF protection
+✔ the first operator connects to a free Rover without requesting a stop
+✔ same-account tabs compete and only one takeover succeeds
+✔ user can watch an administrator but cannot take their control
+✔ unconfirmed stop fences commands after controller expiry
+✔ a lost SALUS socket leaves control fenced until a fresh connection confirms the lock
+✔ preserving the route requires fresh autonomous evidence and does not invoke stop
+✔ spectator frames allow snapshots, locking and a canonical remote stop
+✔ handover braking repeats the spacebar command for one second, then locks
+✔ handover braking attempts the lock even when the brake command is rejected
+✔ spectators may ask for a camera evidence window without issuing recording commands
+✔ spectators can read operational history without forwarding extra fields
+✔ manual release ack alone cannot transfer control while ROS still reports active
+✔ two tabs with the same manual request ID receive only their own correlated reply
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11038.639901
+ Test Files  60 passed (60)
+      Tests  327 passed | 1 skipped (328)
+   Duration  38.10s (transform 1.57s, setup 1.99s, collect 9.12s, tests 37.32s, environment 17.10s, prepare 2.99s)

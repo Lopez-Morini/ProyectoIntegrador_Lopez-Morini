@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+base=a385ae3dc76d23489f1e3124ef18da3ffe196e35
+compose() { docker compose -f compose.yaml "$@"; }
+start() {
+  git -C ../../salus_robot cat-file -e "$base:src"
+  compose up -d --force-recreate "$1"
+  git -C ../../salus_robot archive "$base" src |
+    compose exec -T "$1" bash -ec 'tar xf - && touch .ready'
+}
+case "${2:-a}" in a|b) instance=${2:-a};; *) exit 2;; esac
+case "${1:-}" in
+  build)
+    context=$(mktemp -d)
+    git -C ../../salus_robot archive "$base" tools/nav2_sim_clock |
+      tar xf - -C "$context"
+    cp Dockerfile "$context"
+    docker build -t salus-e1-sil:local "$context"
+    ;;
+  start|reset) start "$instance";;
+  ready) compose exec -T "$instance" python3 - <probe.py;;
+  check|frontend)
+    test "$(git -C ../../cockpit rev-parse HEAD)" = 0d477d724fe4bb23268f30539edb0c5e318c65e5
+    git -C ../../cockpit diff --quiet HEAD -- server/auth src/packages/nav2/protocol/messages.ts
+    go run check.go "$1"
+    ;;
+  evidence)
+    id=$(compose ps -q "$instance")
+    test -n "$id"
+    docker stats --no-stream "$id"
+    docker inspect -f '{{.State.StartedAt}} {{.Image}} {{.HostConfig.NetworkMode}}' "$id"
+    compose exec -T "$instance" bash -ec '
+      source install/setup.bash
+      ros2 topic list
+      ros2 service list
+      ros2 action list
+      timeout 15 ros2 topic echo /clock --once
+      timeout 15 ros2 topic echo /tf --once >/dev/null
+      echo "TF OK"
+      ign topic -l
+      timeout 15 ign topic -e -t /stats -n 3 | grep real_time_factor
+    ';;
+  stop) compose down;;
+  logs) compose logs --tail 25 "$instance";;
+  *) echo "Uso: $0 {start|reset|ready|logs|evidence} [a|b] o {build|frontend|check|stop}" >&2; exit 2;;
+esac

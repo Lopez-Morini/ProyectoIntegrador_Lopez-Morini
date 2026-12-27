@@ -1,0 +1,19 @@
+08e78daa352a   salus-e1-sil-b-1   483.11%   1.713GiB / 12.71GiB   13.48%    0B / 0B   111MB / 162MB   694
+2026-12-27T22:31:23.479898087Z sha256:36c6a5418f35819b214e1f6d4a303bc3f4a1e99e57f82af4f567fe81078387ca none
+/clock
+/tf
+/camara/camera_ptz_state
+/route_executor/set_route_mission_ll
+/salus_controller/activate_remote_stop
+/navigate_to_pose
+clock:
+  sec: 18
+  nanosec: 339000000
+TF OK
+/clock
+/world/salus_empty/stats
+real_time_factor: 0.7403
+real_time_factor: 0.7603
+real_time_factor: 0.7484
+real_time_factor: 0.8021
+real_time_factor: 0.9614
