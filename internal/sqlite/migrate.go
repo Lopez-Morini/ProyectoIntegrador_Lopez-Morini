@@ -14,8 +14,10 @@ var (
 	accounts string
 	//go:embed migrations/002.sql
 	fleet string
+	//go:embed migrations/003.sql
+	credentials string
 
-	migrations = []string{accounts, fleet}
+	migrations = []string{accounts, fleet, credentials}
 	ErrSchema  = errors.New("esquema SQLite incompatible")
 )
 

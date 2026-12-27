@@ -1,0 +1,84 @@
+package identity
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func key() string {
+	b := make([]byte, 32)
+	rand.Read(b)
+	return base64.StdEncoding.EncodeToString(b)
+}
+
+func vaultFile(t *testing.T, active string, keys map[string]string) string {
+	t.Helper()
+	data, err := json.Marshal(map[string]any{"active": active, "keys": keys})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "keys")
+	if err = os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func testVault(t *testing.T, active string, keys map[string]string) *Vault {
+	t.Helper()
+	v, err := LoadVault(vaultFile(t, active, keys))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestVault(t *testing.T) {
+	first := key()
+	v := testVault(t, "k1", map[string]string{"k1": first})
+	password := temporary()
+	copy := v.seal("alice", password)
+	if v.seal("alice", password) == copy {
+		t.Fatal("nonce reuse")
+	}
+	next := testVault(t, "k2", map[string]string{"k1": first, "k2": key()})
+	got, err := next.open("alice", copy)
+	if err != nil || got != password {
+		t.Fatal("read old key")
+	}
+	wrong := testVault(t, "k1", map[string]string{"k1": key()})
+	if _, err = wrong.open("alice", copy); !errors.Is(err, ErrVault) {
+		t.Fatal("accepted wrong key")
+	}
+	if _, err = v.open("bob", copy); !errors.Is(err, ErrVault) {
+		t.Fatal("accepted wrong AAD")
+	}
+	mutated := []byte(copy.value)
+	mutated[12] ^= 1
+	for _, value := range []string{string(mutated), "", "1.k1.AA", "2" + copy.value[1:], strings.Replace(copy.value, "k1", "unknown", 1), copy.value + ".extra"} {
+		if _, err = v.open("alice", NewSecret(value)); !errors.Is(err, ErrVault) {
+			t.Fatal("accepted invalid envelope")
+		}
+	}
+}
+
+func TestKeyFile(t *testing.T) {
+	for _, keys := range []map[string]string{{"other": key()}, {"k": "!"}, {"k": key(), "bad.id": key()}} {
+		if _, err := LoadVault(vaultFile(t, "k", keys)); !errors.Is(err, ErrVault) {
+			t.Fatal("invalid key file")
+		}
+	}
+	path := vaultFile(t, "k", map[string]string{"k": key()})
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadVault(path); !errors.Is(err, ErrVault) {
+		t.Fatal("insecure key file")
+	}
+}

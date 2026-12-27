@@ -74,3 +74,7 @@ Rama `feature/e1-t05-t06` desde main, base `1b0a7df599cc0641e7a5833ef584ddc2bead
 |T06 almacenamiento|T05 y aprobación parcial del DDL|VERIFIED para las cinco tablas aprobadas y PA-01–04. BLOCKED para campos y políticas pendientes Q-038/039/051/053. Se retiró la relación de suspensiones a pedido del usuario.|
 
 El cierre de fase A anterior es histórico. T07 y siguientes quedan fuera de este incremento.
+
+### T07 · Identidad y credenciales
+
+Misma rama feature/e1-t05-t06, base a278b19. [Alcance, aprobaciones y pruebas](t07.md). VERIFIED para el núcleo de credenciales aprobado, migración 003, alta inicial y pruebas de recuperación con segundo factor simulado. Q-038 resuelta para este alcance local. BLOCKED para reautenticación pública con TOTP real (Q-039) y administración adicional (Q-018). Las decisiones anteriores sobre T06 reflejan su corte previo a esta migración. T08 y posteriores sin iniciar.

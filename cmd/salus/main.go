@@ -86,7 +86,10 @@ func serve(ctx context.Context, listener net.Listener, handler http.Handler, log
 	return nil
 }
 
-func run(ctx context.Context, log *slog.Logger) (err error) {
+func run(ctx context.Context, log *slog.Logger, args []string) (err error) {
+	if len(args) != 0 && (len(args) != 4 || args[0] != "init-admin") {
+		return errors.New("uso: salus [init-admin usuario nombre archivo.bootstrap]")
+	}
 	cfg, err := loadConfig()
 	if err != nil {
 		return err
@@ -96,6 +99,9 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 		return fmt.Errorf("abrir almacenamiento: %w", err)
 	}
 	defer func() { err = errors.Join(err, store.Close()) }()
+	if len(args) != 0 {
+		return initAdmin(ctx, store, args[3], args[1], args[2])
+	}
 	listener, err := net.Listen("tcp", cfg.Address.String())
 	if err != nil {
 		return err
@@ -106,7 +112,7 @@ func run(ctx context.Context, log *slog.Logger) (err error) {
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, log)
+	err := run(ctx, log, os.Args[1:])
 	stop()
 	if err != nil {
 		log.Error("fallo del servidor", "error", err)

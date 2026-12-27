@@ -72,7 +72,7 @@ func TestOpenAndReopen(t *testing.T) {
 	if s.db.Stats().MaxOpenConnections != 1 {
 		t.Fatal("pool")
 	}
-	checkCount(t, s.db, "SELECT count(*) FROM pragma_table_list WHERE strict=1", 5)
+	checkCount(t, s.db, "SELECT count(*) FROM pragma_table_list WHERE strict=1", 6)
 	for _, suffix := range []string{"", "-wal", "-shm"} {
 		info, err := os.Stat(path + suffix)
 		must(t, err)
@@ -174,7 +174,7 @@ func TestMigrations(t *testing.T) {
 	checkCount(t, db, "SELECT count(*) FROM sqlite_schema WHERE name IN ('robots','partial')", 0)
 	must(t, db.Close())
 	s := openTest(t, path)
-	checkCount(t, s.db, "PRAGMA user_version", 2)
+	checkCount(t, s.db, "PRAGMA user_version", len(migrations))
 	checkCount(t, s.db, "SELECT count(*) FROM users", 1)
 }
 func TestIncompatible(t *testing.T) {
