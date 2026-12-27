@@ -63,3 +63,14 @@ Asignación por función propuesta, sin atribuir aprobaciones. Seguridad Autóno
 Se cotejaron las 44 operaciones de KNOWN_OPERATIONS de W/protocol.py mediante AST con el inventario. Todas figuran en contracts.md. El contraste por nombre complementa la revisión de permisos y consumidores. No implica prueba dinámica de 44 operaciones. Evidencias seleccionadas de [Cockpit](test-results/cockpit.txt), [A](test-results/sil-a.txt) y [B](test-results/sil-b.txt).
 
 La secuencia final `./lab/sil ready a && ./lab/sil ready b && timeout 30 ./lab/sil frontend && ./lab/sil check` terminó con código 0. La primera sonda directa quedó esperando el cierre y se terminó manualmente. Se corrigió el paso del descriptor en Go y se repitió la secuencia. `./lab/sil stop` dejó vacío el proyecto Compose. También pasaron bash -n, node --check, go vet por archivo y docker compose config -q. Los estados Git de las referencias conservaron sus cambios previos. Fases B–D sin iniciar.
+
+## Fase B · T05 y T06
+
+Rama `feature/e1-t05-t06` desde main, base `1b0a7df599cc0641e7a5833ef584ddc2bead79f8`. [Procedimiento, decisiones y resultados](t05-t06.md).
+
+|Tarea|Dependencia|Estado|
+|---|---|---|
+|T05 composición|T01–03|VERIFIED. Configuración, HTTP local, salud, cierre, puertos y límites de dependencias.|
+|T06 almacenamiento|T05 y aprobación parcial del DDL|VERIFIED para las cinco tablas aprobadas y PA-01–04. BLOCKED para campos y políticas pendientes Q-038/039/051/053. Se retiró la relación de suspensiones a pedido del usuario.|
+
+El cierre de fase A anterior es histórico. T07 y siguientes quedan fuera de este incremento.
