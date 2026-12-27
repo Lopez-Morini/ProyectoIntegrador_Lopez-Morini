@@ -1,0 +1,18 @@
+af5ef3a91816   salus-e1-sil-a-1   498.88%   1.526GiB / 12.71GiB   12.01%    0B / 0B   309MB / 162MB   693
+2026-12-27T22:31:20.158233562Z sha256:36c6a5418f35819b214e1f6d4a303bc3f4a1e99e57f82af4f567fe81078387ca none
+/clock
+/tf
+/camara/camera_ptz_state
+/route_executor/set_route_mission_ll
+/salus_controller/activate_remote_stop
+/navigate_to_pose
+A message was lost!!!
+clock:
+  sec: 31
+  nanosec: 446000000
+TF OK
+/clock
+/world/salus_empty/stats
+real_time_factor: 0.9377
+real_time_factor: 0.8851
+real_time_factor: 0.9385

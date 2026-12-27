@@ -1,0 +1,37 @@
+name: salus-e1-sil
+x-sim: &sim
+  image: salus-e1-sil:local
+  pull_policy: never
+  network_mode: none
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  shm_size: 512m
+  init: true
+  command:
+    - bash
+    - -ec
+    - |
+      until test -f /ros2_ws/.ready; do sleep 1; done
+      colcon build --symlink-install --executor sequential --packages-up-to salus_bringup
+      source install/setup.bash
+      exec ros2 launch salus_bringup sim_operational.launch.py headless:=true rviz:=false
+x-env: &env
+  IGN_IP: 127.0.0.1
+  ROS_LOCALHOST_ONLY: "1"
+  RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+  LIBGL_ALWAYS_SOFTWARE: "1"
+  MAKEFLAGS: -j2
+  CMAKE_BUILD_PARALLEL_LEVEL: "2"
+services:
+  a:
+    <<: *sim
+    environment:
+      <<: *env
+      ROS_DOMAIN_ID: "61"
+      IGN_PARTITION: salus_e1_a
+  b:
+    <<: *sim
+    environment:
+      <<: *env
+      ROS_DOMAIN_ID: "62"
+      IGN_PARTITION: salus_e1_b
