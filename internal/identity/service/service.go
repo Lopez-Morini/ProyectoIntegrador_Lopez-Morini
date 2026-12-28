@@ -44,10 +44,10 @@ func (s *Service) authorize(ctx context.Context, p Proof) (domain.Account, error
 	return a, nil
 }
 
-// La comparación se realiza de nuevo bajo la transacción, después de Argon2 y MFA.
-func recheck(ctx context.Context, tx Tx, accounts ...domain.Account) error {
+// Releer después de Argon2 y MFA. Para mutaciones, usar siempre el lector de la transacción.
+func recheck(ctx context.Context, reader AccountReader, accounts ...domain.Account) error {
 	for _, old := range accounts {
-		current, err := tx.FindAccountByUsername(ctx, old.Username)
+		current, err := reader.FindAccountByUsername(ctx, old.Username)
 		if err != nil {
 			return err
 		}

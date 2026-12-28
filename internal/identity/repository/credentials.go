@@ -64,20 +64,52 @@ func (r credentialReader) FindAccountByUsername(ctx context.Context, username st
 }
 
 func (r credentialReader) ListAccounts(ctx context.Context) ([]domain.Account, error) {
-	rows, err := r.q.QueryContext(ctx, accountSQL+" ORDER BY u.id")
+	var accounts []domain.Account
+	err := r.visitAccounts(ctx, func(a domain.Account) error {
+		accounts = append(accounts, a)
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
+	return accounts, nil
+}
+
+// CheckAccountsUnchanged compara también altas y bajas sin retener una segunda lista.
+func (r credentialTx) CheckAccountsUnchanged(ctx context.Context, snapshot []domain.Account) error {
+	i := 0
+	err := r.visitAccounts(ctx, func(a domain.Account) error {
+		if i >= len(snapshot) || snapshot[i] != a {
+			return domain.ErrConflict
+		}
+		i++
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if i != len(snapshot) {
+		return domain.ErrConflict
+	}
+	return nil
+}
+
+func (r credentialReader) visitAccounts(ctx context.Context, visit func(domain.Account) error) error {
+	rows, err := r.q.QueryContext(ctx, accountSQL+" ORDER BY u.id")
+	if err != nil {
+		return err
+	}
 	defer rows.Close()
-	var result []domain.Account
 	for rows.Next() {
 		a, err := scanAccount(rows)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		result = append(result, a)
+		if err := visit(a); err != nil {
+			return err
+		}
 	}
-	return result, rows.Err()
+	return rows.Err()
 }
 
 func (r credentialTx) HasUsers(ctx context.Context) (bool, error) {

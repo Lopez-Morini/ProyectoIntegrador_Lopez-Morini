@@ -81,8 +81,11 @@ func (s *Service) RotatePasswordKeys(ctx context.Context, p Proof) error {
 	if err != nil {
 		return err
 	}
-	copies := make([]domain.Account, 0, len(accounts))
-	for _, a := range accounts {
+	copies := make([]domain.Secret, len(accounts))
+	for i, a := range accounts {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if a.Role != "monitor" {
 			continue
 		}
@@ -90,32 +93,25 @@ func (s *Service) RotatePasswordKeys(ctx context.Context, p Proof) error {
 		if err != nil {
 			return err
 		}
-		a.Copy = s.vault.SealPassword(a.ID, password)
-		copies = append(copies, a)
+		copies[i] = s.vault.SealPassword(a.ID, password)
 	}
 	return s.repo.WithinTransaction(ctx, func(tx Tx) error {
 		if err := recheck(ctx, tx, actor); err != nil {
 			return err
 		}
-		current, err := tx.ListAccounts(ctx)
-		if err != nil {
+		if err := tx.CheckAccountsUnchanged(ctx, accounts); err != nil {
 			return err
 		}
-		if len(current) != len(accounts) {
-			return domain.ErrConflict
-		}
-		for i, a := range current {
-			if a != accounts[i] {
-				return domain.ErrConflict
+		for i, a := range accounts {
+			if a.Role != "monitor" {
+				continue
 			}
-		}
-		for _, a := range copies {
-			if err = tx.UpdatePasswordCopy(ctx, a.ID, a.Copy); err != nil {
+			if err := tx.UpdatePasswordCopy(ctx, a.ID, copies[i]); err != nil {
 				return err
 			}
 		}
 		now := s.now().UnixMilli()
-		if err = tx.RevokeAllSessions(ctx, now); err != nil {
+		if err := tx.RevokeAllSessions(ctx, now); err != nil {
 			return err
 		}
 		return tx.RecordAuditEvent(ctx, actor.ID, "vault.rotate", now)

@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"strings"
 
 	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity/domain"
@@ -18,7 +20,10 @@ func (v Verified) MustChange() bool { return v.account.SetupUntil != 0 }
 
 func (Verified) String() string { return "[verified]" }
 
-func (Verified) GoString() string { return "[verified]" }
+// Format evita que fmt recorra la cuenta privada con verbos incompatibles.
+func (v Verified) Format(state fmt.State, _ rune) {
+	_, _ = io.WriteString(state, v.String())
+}
 
 func (s *Service) VerifyPassword(ctx context.Context, username string, password domain.Secret) (Verified, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
@@ -38,17 +43,22 @@ func (s *Service) VerifyPassword(ctx context.Context, username string, password 
 	if err = s.passwords.VerifyPassword(ctx, password, a.Hash); err != nil {
 		return Verified{}, err
 	}
+	// Una clave definitiva solo necesita una lectura final consistente.
+	// El canje de una temporal sí requiere comparar y escribir atómicamente.
+	if a.SetupUntil == 0 {
+		if err := recheck(ctx, s.repo, a); err != nil {
+			return Verified{}, err
+		}
+		if !a.Active {
+			return Verified{}, domain.ErrDenied
+		}
+		return Verified{a}, nil
+	}
 	err = s.repo.WithinTransaction(ctx, func(tx Tx) error {
 		if err := recheck(ctx, tx, a); err != nil {
 			return err
 		}
-		if !a.Active {
-			return domain.ErrDenied
-		}
-		if a.SetupUntil == 0 {
-			return nil
-		}
-		if a.SetupUntil <= s.now().UnixMilli() {
+		if !a.Active || a.SetupUntil <= s.now().UnixMilli() {
 			return domain.ErrDenied
 		}
 		a.SetupUntil = -1

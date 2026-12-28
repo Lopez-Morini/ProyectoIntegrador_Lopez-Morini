@@ -31,14 +31,14 @@ func (f factor) ConsumeTOTP(_ context.Context, id string, code domain.Secret) er
 
 func random() domain.Secret { return domain.NewSecret(rand.Text()) }
 
-func must(t *testing.T, err error) {
+func must(t testing.TB, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
 	}
 }
 
-func vault(t *testing.T, active string, keys map[string]string) *adapter.Vault {
+func vault(t testing.TB, active string, keys map[string]string) *adapter.Vault {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "keys")
 	data, err := json.Marshal(map[string]any{"active": active, "keys": keys})
@@ -63,7 +63,7 @@ type fixture struct {
 	now     time.Time
 }
 
-func setup(t *testing.T) *fixture {
+func setup(t testing.TB) *fixture {
 	t.Helper()
 	ctx := t.Context()
 	store, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "private", "credentials.db"))
@@ -115,6 +115,11 @@ func TestIdentityLifecycle(t *testing.T) {
 	}
 	v, err := s.VerifyPassword(ctx, "alice", chosen)
 	must(t, err)
+	for _, format := range []string{"%#v", "%+v", "%d", "%x"} {
+		if fmt.Sprintf(format, v) != "[verified]" {
+			t.Fatal("verified credential leaked", format)
+		}
+	}
 	if v.MustChange() {
 		t.Fatal("explicit password should be permanent")
 	}

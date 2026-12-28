@@ -8,16 +8,17 @@ import (
 
 type AccountReader interface {
 	FindAccountByUsername(context.Context, string) (domain.Account, error)
-	ListAccounts(context.Context) ([]domain.Account, error)
 }
 
 type Repository interface {
 	AccountReader
+	ListAccounts(context.Context) ([]domain.Account, error)
 	WithinTransaction(context.Context, func(Tx) error) error
 }
 
 type Tx interface {
 	AccountReader
+	CheckAccountsUnchanged(context.Context, []domain.Account) error
 	RevokeAllSessions(context.Context, int64) error
 	CreateAccount(context.Context, domain.Account, int64) error
 	HasUsers(context.Context) (bool, error)
