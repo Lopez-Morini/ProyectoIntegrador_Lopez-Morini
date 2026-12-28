@@ -57,21 +57,35 @@ func routes(store *sqlite.Store, integrations ...registerRoutes) http.Handler {
 }
 
 func serve(ctx context.Context, listener net.Listener, handler http.Handler, log *slog.Logger) error {
-	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: time.Minute, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelError)}
+	srv := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       time.Minute,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelError),
+	}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
 	log.Info("servidor iniciado", "address", listener.Addr().String())
+	// Un error de Accept también deja solicitudes activas que dependen de SQLite.
+	var serveErr error
 	select {
-	case err := <-done:
-		return err
+	case serveErr = <-done:
 	case <-ctx.Done():
 	}
 	timeout, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(timeout); err != nil {
-		return errors.Join(err, srv.Close())
+	shutdownErr := srv.Shutdown(timeout)
+	if shutdownErr != nil {
+		shutdownErr = errors.Join(shutdownErr, srv.Close())
 	}
-	if err := <-done; !errors.Is(err, http.ErrServerClosed) {
+	// Serve siempre devuelve un error, incluso durante un cierre normal.
+	if serveErr == nil {
+		serveErr = <-done
+	}
+	if errors.Is(serveErr, http.ErrServerClosed) {
+		serveErr = nil
+	}
+	if err := errors.Join(serveErr, shutdownErr); err != nil {
 		return err
 	}
 	log.Info("servidor detenido")

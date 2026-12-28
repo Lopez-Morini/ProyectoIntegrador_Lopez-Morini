@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -9,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/sqlite"
@@ -50,6 +52,9 @@ func TestComposition(t *testing.T) {
 		t.Helper()
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+		if method == "GET" && (path == "/health" || path == "/ready") && rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s %d: falta no-store", path, rec.Code)
+		}
 		if rec.Code != want {
 			t.Errorf("%s %s: %d", method, path, rec.Code)
 		}
@@ -64,6 +69,56 @@ func TestComposition(t *testing.T) {
 	}
 	check("GET", "/ready", 503)
 	check("GET", "/health", 204)
+}
+
+// La segunda aceptación falla mientras la primera solicitud sigue usando el servicio.
+type failingListener struct {
+	net.Conn
+	active chan struct{}
+}
+
+func (l *failingListener) Addr() net.Addr { return &net.TCPAddr{} }
+func (l *failingListener) Close() error   { return nil }
+func (l *failingListener) Accept() (net.Conn, error) {
+	if l.Conn != nil {
+		c := l.Conn
+		l.Conn = nil
+		return c, nil
+	}
+	<-l.active
+	return nil, net.ErrClosed
+}
+
+func TestServeDrainsAfterAcceptFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, server := net.Pipe()
+		defer client.Close()
+		active, release := make(chan struct{}), make(chan struct{})
+		handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			close(active)
+			<-release
+			w.WriteHeader(http.StatusNoContent)
+		})
+		done := make(chan error, 1)
+		go func() {
+			done <- serve(t.Context(), &failingListener{server, active}, handler, slog.New(slog.DiscardHandler))
+		}()
+		if _, err := io.WriteString(client, "GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		<-active
+		synctest.Wait()
+		if len(done) != 0 {
+			t.Error("serve terminó con una solicitud activa")
+		}
+		close(release)
+		if _, err := io.Copy(io.Discard, client); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; !errors.Is(err, net.ErrClosed) {
+			t.Fatalf("error de Accept perdido: %v", err)
+		}
+	})
 }
 
 func TestServeShutdown(t *testing.T) {
