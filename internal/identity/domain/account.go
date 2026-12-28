@@ -4,8 +4,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"unicode/utf16"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -38,7 +36,7 @@ func (Account) GoString() string { return "[account]" }
 
 func NewAccount(username, name, role string) (Account, error) {
 	name = strings.TrimSpace(name)
-	if !ValidUsername(username) || name == "" || len(name) > 400 || !utf8.ValidString(name) || len(utf16.Encode([]rune(name))) > 100 {
+	if !ValidUsername(username) || name == "" || !fitsUTF16(name, 100) {
 		return Account{}, ErrInvalid
 	}
 	return Account{ID: uuid.NewString(), Username: username, Name: name, Role: role, Active: true}, nil

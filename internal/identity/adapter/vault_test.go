@@ -84,3 +84,22 @@ func TestKeyFile(t *testing.T) {
 		t.Fatal("insecure key file")
 	}
 }
+
+func TestAmbiguousKeyFile(t *testing.T) {
+	path := vaultFile(t, "k", map[string]string{"k": key()})
+	for _, data := range []string{
+		`{"active":"old","active":"k","keys":{"k":"` + key() + `"}}`,
+		`{"active":"k","keys":{"k":"` + key() + `","\u006b":"` + key() + `"}}`,
+		`{"active":"k","keys":{"k":"` + key() + `"},"keys":{}}`,
+		`{"active":"k","keys":{"k":"` + key() + `"},"extra":0}`,
+		`{"active":"k","keys":{"k":"` + key() + `"}} {}`,
+		`{"active":"k","keys":{"k":"` + key() + `"}}` + strings.Repeat(" ", 65536),
+	} {
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadVault(path); !errors.Is(err, domain.ErrVault) {
+			t.Error("accepted ambiguous or invalid key file")
+		}
+	}
+}

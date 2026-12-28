@@ -10,7 +10,7 @@ import (
 
 func NormalizePassword(p Secret) (string, error) {
 	// Acotar antes de normalizar y reservar memoria, como en la entrada del legado.
-	if len(p.value) > 1024 || !utf8.ValidString(p.value) || len(utf16.Encode([]rune(p.value))) > 256 {
+	if !fitsUTF16(p.value, 256) {
 		return "", ErrInvalid
 	}
 	return norm.NFC.String(p.value), nil
@@ -27,4 +27,18 @@ func ValidatePassword(username string, input Secret) (string, error) {
 		return "", ErrInvalid
 	}
 	return value, nil
+}
+
+// fitsUTF16 conserva los límites de entrada sin materializar dos copias del texto.
+func fitsUTF16(s string, limit int) bool {
+	if len(s) > limit*4 || !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		limit -= utf16.RuneLen(r)
+		if limit < 0 {
+			return false
+		}
+	}
+	return true
 }

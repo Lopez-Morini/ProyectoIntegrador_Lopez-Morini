@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -55,5 +56,29 @@ func BenchmarkPassword(b *testing.B) {
 		if _, err := p.HashPassword(b.Context(), input.Reveal()); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestSecretFormatting(t *testing.T) {
+	input := NewPasswords().GeneratePassword()
+	for _, verb := range []string{"%s", "%v", "%#v", "%d", "%+v"} {
+		if strings.Contains(fmt.Sprintf(verb, input), input.Reveal()) || strings.Contains(fmt.Sprintf(verb, domain.Account{Hash: input, Copy: input}), input.Reveal()) {
+			t.Errorf("secret leaked via %s", verb)
+		}
+	}
+}
+
+func TestCanceledDerivation(t *testing.T) {
+	p := NewPasswords()
+	for i := 0; i < cap(p.slots); i++ {
+		p.slots <- struct{}{}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := p.DummyVerification(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal("did not cancel queued derivation")
+	}
+	if len(p.slots) != cap(p.slots) {
+		t.Fatal("changed another derivation's reservation")
 	}
 }
