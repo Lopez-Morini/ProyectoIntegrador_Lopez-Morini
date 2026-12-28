@@ -1,27 +1,27 @@
-// Package admin define los puertos de persistencia administrativa compartidos.
+// Package unitofwork define los puertos de persistencia administrativa compartidos.
 // Los repositorios entregados al callback solo son válidos durante esa transacción.
-package admin
+package unitofwork
 
 import "context"
 
 type Identity interface {
-	InsertUser(ctx context.Context, id, role string, at int64) error
+	CreateUser(ctx context.Context, id, role string, at int64) error
 }
 
 type Access interface {
-	InsertSession(ctx context.Context, id, userID string, at int64) error
+	CreateSession(ctx context.Context, id, userID string, at int64) error
 }
 
 type Inventory interface {
-	InsertRobot(ctx context.Context, id, modelID string, at int64) error
+	CreateRobot(ctx context.Context, id, modelID string, at int64) error
 }
 
 type Assignments interface {
-	Assign(ctx context.Context, userID, robotID string, at int64) error
+	AssignRobot(ctx context.Context, userID, robotID string, at int64) error
 }
 
 type Audit interface {
-	Record(ctx context.Context, id, actorID, event string, at int64) error
+	RecordAuditEvent(ctx context.Context, id, actorID, event string, at int64) error
 }
 
 type Repositories struct {

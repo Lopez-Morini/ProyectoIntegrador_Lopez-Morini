@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/admin"
+	access "github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/access/repository"
+	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/unitofwork"
 )
 
 const (
@@ -42,28 +43,28 @@ func checkCount(t *testing.T, db *sql.DB, query string, want int) {
 		t.Fatalf("%s: got %d, want %d", query, n, want)
 	}
 }
-func seed(ctx context.Context, r admin.Repositories) error {
-	if err := r.Identity.InsertUser(ctx, manager, "admin", 1); err != nil {
+func seed(ctx context.Context, r unitofwork.Repositories) error {
+	if err := r.Identity.CreateUser(ctx, manager, "admin", 1); err != nil {
 		return err
 	}
-	if err := r.Identity.InsertUser(ctx, monitor, "monitor", 1); err != nil {
+	if err := r.Identity.CreateUser(ctx, monitor, "monitor", 1); err != nil {
 		return err
 	}
-	if err := r.Inventory.InsertRobot(ctx, robot, "salus", 2); err != nil {
+	if err := r.Inventory.CreateRobot(ctx, robot, "salus", 2); err != nil {
 		return err
 	}
-	if err := r.Assignments.Assign(ctx, monitor, robot, 3); err != nil {
+	if err := r.Assignments.AssignRobot(ctx, monitor, robot, 3); err != nil {
 		return err
 	}
-	if err := r.Access.InsertSession(ctx, session, monitor, 4); err != nil {
+	if err := r.Access.CreateSession(ctx, session, monitor, 4); err != nil {
 		return err
 	}
-	return r.Audit.Record(ctx, audit, monitor, "created", 5)
+	return r.Audit.RecordAuditEvent(ctx, audit, monitor, "created", 5)
 }
 func seeded(t *testing.T, path string) *Store {
 	t.Helper()
 	s := openTest(t, path)
-	must(t, s.Within(t.Context(), func(r admin.Repositories) error { return seed(t.Context(), r) }))
+	must(t, s.Within(t.Context(), func(r unitofwork.Repositories) error { return seed(t.Context(), r) }))
 	return s
 }
 func TestOpenAndReopen(t *testing.T) {
@@ -120,7 +121,7 @@ func TestTransactionRollback(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
 	failure := errors.New("abort")
-	err := s.Within(ctx, func(r admin.Repositories) error {
+	err := s.Within(ctx, func(r unitofwork.Repositories) error {
 		if err := seed(ctx, r); err != nil {
 			return err
 		}
@@ -233,14 +234,14 @@ func TestCommitFailure(t *testing.T) {
 	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, "PRAGMA defer_foreign_keys=ON")
 		must(t, err)
-		must(t, repositories{tx}.InsertSession(ctx, session, monitor, 1))
+		must(t, access.Sessions{Tx: tx}.CreateSession(ctx, session, monitor, 1))
 		return nil
 	})
 	if err == nil {
 		t.Fatal("commit accepted invalid FK")
 	}
 	checkCount(t, s.db, "SELECT count(*) FROM sessions", 0)
-	must(t, s.Within(ctx, func(r admin.Repositories) error { return seed(ctx, r) }))
+	must(t, s.Within(ctx, func(r unitofwork.Repositories) error { return seed(ctx, r) }))
 }
 
 func TestRejectInvalidBackup(t *testing.T) {

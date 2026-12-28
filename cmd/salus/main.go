@@ -14,6 +14,10 @@ import (
 	"syscall"
 	"time"
 
+	health "github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/health/controller"
+	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity/adapter"
+	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity/controller"
+	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity/service"
 	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/sqlite"
 )
 
@@ -41,23 +45,11 @@ func loadConfig() (config, error) {
 	return config{ap, db}, nil
 }
 
-type readiness interface{ Ready(context.Context) error }
-
-// La composición inyecta las rutas de las integraciones cuando estén disponibles.
 type registerRoutes func(*http.ServeMux)
 
-func routes(store readiness, integrations ...registerRoutes) http.Handler {
+func routes(store *sqlite.Store, integrations ...registerRoutes) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
-		defer cancel()
-		if store.Ready(ctx) != nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
+	health.RegisterRoutes(mux, store)
 	for _, register := range integrations {
 		register(mux)
 	}
@@ -100,7 +92,8 @@ func run(ctx context.Context, log *slog.Logger, args []string) (err error) {
 	}
 	defer func() { err = errors.Join(err, store.Close()) }()
 	if len(args) != 0 {
-		return initAdmin(ctx, store, args[3], args[1], args[2])
+		credentials := service.New(store.Credentials(), adapter.NewPasswords(), nil, nil, time.Now)
+		return controller.CreateFirstAdmin(ctx, credentials, args[3], args[1], args[2])
 	}
 	listener, err := net.Listen("tcp", cfg.Address.String())
 	if err != nil {

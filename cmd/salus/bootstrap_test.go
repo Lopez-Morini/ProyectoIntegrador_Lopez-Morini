@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity"
+	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity/domain"
 	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/sqlite"
 )
 
@@ -35,7 +35,7 @@ func TestInitAdmin(t *testing.T) {
 		t.Fatal("overwrote secret")
 	}
 	args[3] = output + ".bootstrap"
-	if err := run(t.Context(), logger, args); !errors.Is(err, identity.ErrConflict) {
+	if err := run(t.Context(), logger, args); !errors.Is(err, domain.ErrConflict) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(args[3]); !errors.Is(err, os.ErrNotExist) {
@@ -46,7 +46,7 @@ func TestInitAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	if _, err = store.Credentials().Lookup(t.Context(), "root"); err != nil {
+	if _, err = store.Credentials().FindAccountByUsername(t.Context(), "root"); err != nil {
 		t.Fatal(err)
 	}
 }

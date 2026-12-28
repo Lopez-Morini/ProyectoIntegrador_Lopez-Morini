@@ -1,4 +1,4 @@
-package identity
+package adapter
 
 import (
 	"crypto/rand"
@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity/domain"
 )
 
 func key() string {
@@ -42,27 +44,27 @@ func testVault(t *testing.T, active string, keys map[string]string) *Vault {
 func TestVault(t *testing.T) {
 	first := key()
 	v := testVault(t, "k1", map[string]string{"k1": first})
-	password := temporary()
-	copy := v.seal("alice", password)
-	if v.seal("alice", password) == copy {
+	password := NewPasswords().GeneratePassword()
+	copy := v.SealPassword("alice", password)
+	if v.SealPassword("alice", password) == copy {
 		t.Fatal("nonce reuse")
 	}
 	next := testVault(t, "k2", map[string]string{"k1": first, "k2": key()})
-	got, err := next.open("alice", copy)
+	got, err := next.OpenPassword("alice", copy)
 	if err != nil || got != password {
 		t.Fatal("read old key")
 	}
 	wrong := testVault(t, "k1", map[string]string{"k1": key()})
-	if _, err = wrong.open("alice", copy); !errors.Is(err, ErrVault) {
+	if _, err = wrong.OpenPassword("alice", copy); !errors.Is(err, domain.ErrVault) {
 		t.Fatal("accepted wrong key")
 	}
-	if _, err = v.open("bob", copy); !errors.Is(err, ErrVault) {
+	if _, err = v.OpenPassword("bob", copy); !errors.Is(err, domain.ErrVault) {
 		t.Fatal("accepted wrong AAD")
 	}
-	mutated := []byte(copy.value)
+	mutated := []byte(copy.Reveal())
 	mutated[12] ^= 1
-	for _, value := range []string{string(mutated), "", "1.k1.AA", "2" + copy.value[1:], strings.Replace(copy.value, "k1", "unknown", 1), copy.value + ".extra"} {
-		if _, err = v.open("alice", NewSecret(value)); !errors.Is(err, ErrVault) {
+	for _, value := range []string{string(mutated), "", "1.k1.AA", "2" + copy.Reveal()[1:], strings.Replace(copy.Reveal(), "k1", "unknown", 1), copy.Reveal() + ".extra"} {
+		if _, err = v.OpenPassword("alice", domain.NewSecret(value)); !errors.Is(err, domain.ErrVault) {
 			t.Fatal("accepted invalid envelope")
 		}
 	}
@@ -70,7 +72,7 @@ func TestVault(t *testing.T) {
 
 func TestKeyFile(t *testing.T) {
 	for _, keys := range []map[string]string{{"other": key()}, {"k": "!"}, {"k": key(), "bad.id": key()}} {
-		if _, err := LoadVault(vaultFile(t, "k", keys)); !errors.Is(err, ErrVault) {
+		if _, err := LoadVault(vaultFile(t, "k", keys)); !errors.Is(err, domain.ErrVault) {
 			t.Fatal("invalid key file")
 		}
 	}
@@ -78,7 +80,7 @@ func TestKeyFile(t *testing.T) {
 	if err := os.Chmod(path, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadVault(path); !errors.Is(err, ErrVault) {
+	if _, err := LoadVault(path); !errors.Is(err, domain.ErrVault) {
 		t.Fatal("insecure key file")
 	}
 }

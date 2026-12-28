@@ -1,25 +1,24 @@
-package main
+package controller
 
 import (
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
-	"time"
 
-	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity"
-	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/sqlite"
+	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity/domain"
+	"github.com/franco2355/ProyectoIntegrador_Lopez-Morini/internal/identity/service"
 )
 
-func initAdmin(ctx context.Context, store *sqlite.Store, path, username, name string) error {
+func CreateFirstAdmin(ctx context.Context, credentials *service.Service, path, username, name string) error {
 	// La entrega es explícita y exclusiva, nunca por stdout ni por el log.
 	dir, err := os.Lstat(filepath.Dir(path))
 	if err != nil || !dir.IsDir() || dir.Mode().Perm()&0077 != 0 || filepath.Ext(path) != ".bootstrap" {
 		return errors.New("se requiere un directorio privado y un archivo nuevo .bootstrap")
 	}
-	service := identity.New(store.Credentials(), nil, nil, time.Now)
+
 	created := false
-	err = service.Bootstrap(ctx, username, name, func(password identity.Secret) error {
+	err = credentials.CreateFirstAdmin(ctx, username, name, func(password domain.Secret) error {
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return err

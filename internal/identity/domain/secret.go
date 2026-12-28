@@ -1,4 +1,4 @@
-package identity
+package domain
 
 // Secret obliga a solicitar explícitamente el valor al entregarlo al destinatario.
 // Su representación normal y la serialización JSON omiten el contenido.
