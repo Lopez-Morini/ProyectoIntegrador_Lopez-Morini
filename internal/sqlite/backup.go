@@ -20,12 +20,12 @@ func RestoreForTest(ctx context.Context, source, dest string) (err error) {
 	if err != nil {
 		return err
 	}
-	info, err := os.Lstat(path)
+	exists, err := inspectFiles(path, false)
 	if err != nil {
 		return err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
-		return errors.New("backup inseguro")
+	if !exists {
+		return os.ErrNotExist
 	}
 	db, err := connect(path, true)
 	if err != nil {
@@ -39,24 +39,39 @@ func RestoreForTest(ctx context.Context, source, dest string) (err error) {
 }
 
 func snapshot(ctx context.Context, db *sql.DB, dest string) (err error) {
-	path, err := prepare(dest, true)
+	path, err := privatePath(dest)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, os.Remove(path))
-		}
-	}()
-	if _, err = db.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
+	if _, err = inspectFiles(path, true); err != nil {
 		return err
 	}
-	copyDB, err := connect(path, true)
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".salus-*.tmp")
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, copyDB.Close()) }()
-	return verifySnapshot(ctx, copyDB)
+	defer func() { err = errors.Join(err, os.Remove(tmp.Name())) }()
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	if _, err = db.ExecContext(ctx, "VACUUM INTO ?", tmp.Name()); err != nil {
+		return err
+	}
+	copyDB, err := connect(tmp.Name(), true)
+	if err != nil {
+		return err
+	}
+	if err = errors.Join(verifySnapshot(ctx, copyDB), copyDB.Close()); err != nil {
+		return err
+	}
+	if _, err = inspectFiles(path, true); err != nil {
+		return err
+	}
+	if err = ctx.Err(); err != nil {
+		return err
+	}
+	// Publicar la copia cerrada sin reemplazar un destino creado en paralelo.
+	return os.Link(tmp.Name(), path)
 }
 
 func verifySnapshot(ctx context.Context, db *sql.DB) error {

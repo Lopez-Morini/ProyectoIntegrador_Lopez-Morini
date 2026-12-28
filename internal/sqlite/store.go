@@ -30,7 +30,7 @@ func (s *Store) Ready(ctx context.Context) error {
 }
 
 // El directorio es privado, también para los archivos auxiliares de SQLite.
-func prepare(path string, exclusive bool) (string, error) {
+func privatePath(path string) (string, error) {
 	if strings.TrimSpace(path) == "" || path == ":memory:" || strings.HasPrefix(path, "file:") {
 		return "", errors.New("se requiere un archivo SQLite local")
 	}
@@ -49,26 +49,42 @@ func prepare(path string, exclusive bool) (string, error) {
 	if !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return "", errors.New("directorio SQLite no privado")
 	}
+	return path, nil
+}
+
+func inspectFiles(path string, exclusive bool) (bool, error) {
 	var exists bool
 	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
-		info, err = os.Lstat(path + suffix)
+		info, err := os.Lstat(path + suffix)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return "", err
+			return false, err
 		}
 		if exclusive {
-			return "", os.ErrExist
+			return false, os.ErrExist
 		}
 		if suffix == "" {
 			exists = true
 		} else if !exists {
-			return "", errors.New("archivos auxiliares SQLite sin base")
+			return false, errors.New("archivos auxiliares SQLite sin base")
 		}
 		if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
-			return "", errors.New("archivo SQLite inseguro, se requiere archivo regular 0600")
+			return false, errors.New("archivo SQLite inseguro, se requiere archivo regular 0600")
 		}
+	}
+	return exists, nil
+}
+
+func prepare(path string, exclusive bool) (string, error) {
+	path, err := privatePath(path)
+	if err != nil {
+		return "", err
+	}
+	exists, err := inspectFiles(path, exclusive)
+	if err != nil {
+		return "", err
 	}
 	flags := os.O_RDWR
 	if !exists {
